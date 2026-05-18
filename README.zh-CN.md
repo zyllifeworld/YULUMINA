@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="logo_Yulumina.png" alt="YULUMINA logo" width="220">
+  <img src="logo_Yulumina.png" alt="YULUMINA logo" width="360">
 </p>
 
 # YULUMINA
