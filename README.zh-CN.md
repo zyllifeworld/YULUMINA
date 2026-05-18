@@ -33,6 +33,7 @@ YULUMINA/
         ├── data_sanity_report.md
         ├── default_presets.yaml
         ├── input_checklists.md
+        ├── project_config_rules.md
         ├── run_type_matrix.md
         ├── sample_naming_wizard.md
         ├── sample_sheet_rules.md
@@ -73,6 +74,7 @@ YULUMINA/
 - `clindet/references/user_modes.md`: 新手模式、专家模式和专家模式 gate
 - `clindet/references/clinical_intents.yaml`: 面向临床分析意图的 presets
 - `clindet/references/input_checklists.md`: 必要输入项和访谈状态规则
+- `clindet/references/project_config_rules.md`: 生成 config YAML 的格式规则
 - `clindet/references/sample_naming_wizard.md`: FASTQ 命名规则推断和配对预览规则
 - `clindet/references/sample_sheet_rules.md`: sample sheet 校验规则和脚本要求
 - `clindet/references/run_type_matrix.md`: run type 映射、输出目录约定和运行命令模板

@@ -12,7 +12,7 @@ The report is meant for beginners and HPC users. It should summarize whether the
 ## Project
 
 - Project:
-- User:
+- User: clindet if not provided
 - Run type:
 - Clindet run_type:
 - Species class:

@@ -4,10 +4,9 @@ Use these checklists to collect only the missing information needed for a Clinde
 
 ## Required For All Runs
 
-- Scientist/user name for `run_info.md`
+- Scientist/user name for `run_info.md` (optional; default: `clindet`)
 - Project name
 - Output directory
-- Clindet installation path
 - FASTQ directory
 - Species: human or non-human
 - Genome version
@@ -15,6 +14,8 @@ Use these checklists to collect only the missing information needed for a Clinde
 - Clinical intent, unless the user already selected a preset or expert-level tool list
 
 Do not ask whether the user wants automatic execution. This skill prepares dry-run and submission scripts but does not submit jobs automatically.
+
+Do not block file generation if the scientist/user name is missing. Use `clindet` as the default.
 
 ## DNA Runs: WES, WGS, Targeted Panel
 

@@ -33,6 +33,7 @@ YULUMINA/
         ├── data_sanity_report.md
         ├── default_presets.yaml
         ├── input_checklists.md
+        ├── project_config_rules.md
         ├── run_type_matrix.md
         ├── sample_naming_wizard.md
         ├── sample_sheet_rules.md
@@ -73,6 +74,7 @@ Key files:
 - `clindet/references/user_modes.md`: beginner mode, expert mode, and expert-mode gate
 - `clindet/references/clinical_intents.yaml`: beginner-friendly clinical intent presets
 - `clindet/references/input_checklists.md`: required inputs and interview state rules
+- `clindet/references/project_config_rules.md`: generated config YAML formatting rules
 - `clindet/references/sample_naming_wizard.md`: FASTQ naming inference and pairing review rules
 - `clindet/references/sample_sheet_rules.md`: sample sheet validation rules and script requirements
 - `clindet/references/run_type_matrix.md`: run type mapping, output folder contract, and command templates

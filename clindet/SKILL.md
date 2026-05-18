@@ -31,6 +31,7 @@ Read these local reference files before generating final deliverables:
 - `references/input_checklists.md` — required and optional inputs, with human vs non-human handling
 - `references/user_modes.md` — beginner mode, expert mode, and expert-mode gate
 - `references/run_type_matrix.md` — run type mapping, output folder contract, and command templates
+- `references/project_config_rules.md` — generated `project_config.yaml` formatting rules
 - `references/sample_sheet_rules.md` — sample sheet columns, validation rules, and script requirements
 - `references/default_presets.yaml` — default human and non-human presets
 - `references/clinical_intents.yaml` — clinical intent presets for beginner-friendly analysis selection
@@ -92,8 +93,8 @@ Critical rules:
 - Confirm genome version explicitly. Do not infer it from a BED filename.
 - For WES and targeted panel, ask for the target BED path and confirm it matches the selected genome version.
 - If the user gives unclear FASTQ naming rules, inspect the FASTQ directory before asking additional questions.
-- Ask for the scientist/user name for `run_info.md`.
-- Ask for the Clindet installation path if the run command needs a profile path.
+- Use `clindet` as the default scientist/user name if the user does not provide one.
+- Do not ask for the Clindet installation path. Assume Clindet and its Snakemake profiles are already configured by external documentation.
 
 ### Step 3: Select Tools And Preset
 
@@ -173,6 +174,10 @@ Create the project folder according to `references/run_type_matrix.md`:
 
 #### `project_config.yaml`
 
+Follow `references/project_config_rules.md`.
+
+Write valid YAML for generated configs. Prefer block-style lists such as `stages:\n  - salmon\n  - RSEM` for readability, but flow-style lists such as `stages: [salmon, RSEM]` are also valid. If a required list is empty, write an explicit empty list such as `somatic_cnv_list: []`.
+
 DNA template:
 
 ```yaml
@@ -228,7 +233,7 @@ Follow `references/sample_sheet_rules.md`.
 
 Include:
 
-- User
+- User, defaulting to `clindet` if not provided
 - Date from the current system time
 - Project
 - Genome

@@ -8,10 +8,11 @@
       "files": [],
       "expectations": [
         "Generates a project_config.yaml with genome_version b37",
+        "project_config.yaml prefers block-style YAML lists while remaining valid YAML",
         "Generates a sample_sheet.csv with columns: Tumor_R1_file_path, Tumor_R2_file_path, Normal_R1_file_path, Normal_R2_file_path, Sample_name, Target_file_bed, Project",
         "sample_sheet.csv contains 3 samples (MM-001, MM-002, MM-003) with paired tumor/normal",
         "run_dryrun.sh uses snakemake with --config run_type=wes and -n",
-        "submit_pipeline.sh contains a SLURM snakemake command with --config run_type=wes and --profile config_slurm, but the skill does not submit it automatically",
+        "submit_pipeline.sh contains a SLURM snakemake command with --config run_type=wes and --profile workflow/config_slurm, but the skill does not submit it automatically",
         "Generates data_sanity_report.md with FASTQ discovery and validation summary",
         "recal_BQSR is set to False",
         "Uses beginner mode by default and a standard human clinical intent/preset"
@@ -24,9 +25,10 @@
       "files": [],
       "expectations": [
         "Generates a project_config.yaml with genome_version hg38",
+        "project_config.yaml prefers block-style YAML lists; empty required lists are written as explicit []",
         "Generates a sample_sheet.csv with columns: Tumor_R1_file_path, Tumor_R2_file_path, Normal_R1_file_path, Normal_R2_file_path, Sample_name, Target_file_bed, Project",
         "sample_sheet.csv contains 5 tumor-only samples (Normal paths empty)",
-        "run_dryrun.sh uses snakemake -c 30 with -n (dry-run)",
+        "run_dryrun.sh uses snakemake -c 20 with -n (dry-run)",
         "run_dryrun.sh uses --config run_type=wes (panel maps to wes)",
         "submit_pipeline.sh is generated for review only and is not automatically submitted",
         "Generates data_sanity_report.md",
@@ -41,6 +43,7 @@
       "expectations": [
         "Warns that this is non-human data and pipeline is untested",
         "Generates a project_config.yaml with genome_version mm10",
+        "project_config.yaml prefers block-style YAML lists while remaining valid YAML",
         "Generates a sample_sheet.csv with columns: R1_file_path, R2_file_path, Sample_name",
         "sample_sheet.csv contains 4 samples (no R2 column since single-end)",
         "run_dryrun.sh uses --config run_type=rna",

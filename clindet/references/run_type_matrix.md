@@ -29,8 +29,8 @@ Create deliverables under:
 Use this same project folder path consistently:
 
 - `project.sample_sheet` in `project_config.yaml` points to `<output_dir>/<project_name>/sample_sheet.csv`.
-- `run_dryrun.sh` writes logs to `<output_dir>/<project_name>/dryrun.log`.
-- `submit_pipeline.sh` writes logs to `<output_dir>/<project_name>/pipeline.log`.
+- `run_dryrun.sh` writes logs to `<output_dir>/<project_name>/<project_name>.dryrun.out`.
+- `submit_pipeline.sh` writes logs to `<output_dir>/<project_name>/<project_name>.out`.
 - generated sample sheet scripts write to `<output_dir>/<project_name>/sample_sheet.csv`.
 
 ## Execution Mode Defaults
@@ -46,13 +46,14 @@ Use this same project folder path consistently:
 `run_dryrun.sh`:
 
 ```bash
-snakemake -c 30 \
+snakemake -c 20 \
   --config run_type=<run_type> \
   --configfile <project_folder>/project_config.yaml \
+  --profile workflow/config_slurm \
   --rerun-triggers mtime --benchmark-extended \
-  --use-singularity --singularity-args "<bind_args>" \
+  --use-singularity --singularity-args "--bind <home_dir>:<home_dir>" \
   --latency-wait 300 --use-conda --conda-frontend conda -k -n \
-  > <project_folder>/dryrun.log 2>&1
+  > <project_folder>/<project_name>.dryrun.out 2>&1
 ```
 
 `submit_pipeline.sh` for SLURM expert review:
@@ -64,16 +65,18 @@ set -euo pipefail
 echo "Review this command with an experienced Clindet/HPC user before running."
 echo "This script was generated but not submitted automatically."
 
-nohup snakemake -j 50 \
+nohup snakemake -c 20 \
   --config run_type=<run_type> \
-  --profile <clindet_path>/workflow/config_slurm \
   --configfile <project_folder>/project_config.yaml \
+  --profile workflow/config_slurm \
   --rerun-triggers mtime --benchmark-extended \
-  --use-singularity --singularity-args "<bind_args>" \
+  --use-singularity --singularity-args "--bind <home_dir>:<home_dir>" \
   --latency-wait 300 --use-conda --conda-frontend conda -k \
-  >> <project_folder>/pipeline.log &
+  >> <project_folder>/<project_name>.out &
 ```
 
-Replace `<bind_args>` with the user's local bind mounts. If unknown, ask or leave a clearly marked placeholder in the script.
+Assume Clindet and its Snakemake profiles are already configured. Do not ask for a Clindet installation path.
+
+Use `workflow/config_slurm` as the default SLURM profile path. For Singularity, bind only the user's home directory into the container by default. Replace `<home_dir>` with the user's HPC home directory, preserving the same source and destination path. Do not add project-specific bind mounts unless the user explicitly provides them.
 
 If validation has any `BLOCKED` item, do not write a runnable submit command. Instead, write `submit_pipeline.sh` as a review placeholder with comments explaining what must be fixed.
