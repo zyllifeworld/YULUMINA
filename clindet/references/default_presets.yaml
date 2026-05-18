@@ -1,0 +1,59 @@
+# Default Clindet presets
+#
+# Presets are intentionally grouped as human vs non_human. The detailed allowed
+# tool lists still come from software_profiles.yaml and software_profiles_rna.yaml.
+
+human:
+  dna_standard:
+    description: "Default human DNA clinical analysis for WES/WGS/panel when the user asks for a standard workflow."
+    stages: [conpair, call_mut, multiqc]
+    somatic_caller_list: [HaplotypeCaller, strelkasomaticmanta, cgppindel, caveman, muse, Mutect2]
+    germ_caller_list: [sage, caveman]
+    somatic_cnv_list: [defulet, ASCAT, facets]
+    somatic_sv_list: [BRASS, delly, gridss, Manta]
+    tumor_only_caller: [sage, HaplotypeCaller, freebayes, strelka, vardict, varscan2]
+    tumor_only_cnv_caller: [none]
+    purple_sv: gridss
+  dna_minimal_dryrun:
+    description: "Small human DNA preset for debugging configs and dry-runs."
+    stages: [call_mut]
+    somatic_caller_list: [Mutect2]
+    somatic_cnv_list: []
+    somatic_sv_list: []
+    tumor_only_caller: [sage]
+    tumor_only_cnv_caller: [none]
+  rna_standard:
+    description: "Default human RNA-seq analysis when the user asks for a standard RNA workflow."
+    stages: [salmon, RSEM, kallisto]
+    rna_caller_list: [default]
+  rna_quant_only:
+    description: "Human RNA-seq quantification only."
+    stages: [salmon, RSEM]
+    rna_caller_list: []
+
+non_human:
+  dna_standard:
+    description: "Default non-human DNA analysis. Must be intersected with the relevant software profile."
+    stages: [call_mut]
+    somatic_caller_list: [Mutect2, lofreq]
+    germ_caller_list: []
+    somatic_cnv_list: [freec]
+    somatic_sv_list: [Manta, delly]
+    tumor_only_caller: [sage]
+    tumor_only_cnv_caller: [freec]
+  dna_minimal_dryrun:
+    description: "Small non-human DNA preset for debugging configs and dry-runs."
+    stages: [call_mut]
+    somatic_caller_list: [Mutect2]
+    somatic_cnv_list: []
+    somatic_sv_list: []
+    tumor_only_caller: [sage]
+    tumor_only_cnv_caller: []
+  rna_standard:
+    description: "Default non-human RNA-seq analysis. Must be intersected with the relevant RNA software profile."
+    stages: [salmon, RSEM]
+    rna_caller_list: []
+  rna_quant_only:
+    description: "Non-human RNA-seq quantification only."
+    stages: [salmon, RSEM]
+    rna_caller_list: []

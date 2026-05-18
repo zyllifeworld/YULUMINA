@@ -29,7 +29,15 @@ YULUMINA/
     ├── evals/
     │   └── evals.json
     └── references/
+        ├── clinical_intents.yaml
+        ├── data_sanity_report.md
+        ├── default_presets.yaml
+        ├── input_checklists.md
+        ├── run_type_matrix.md
+        ├── sample_naming_wizard.md
+        ├── sample_sheet_rules.md
         ├── software_profiles.yaml
+        ├── user_modes.md
         └── software_profiles_rna.yaml
 ```
 
@@ -44,19 +52,32 @@ YULUMINA/
 它目前覆盖：
 
 - WES / WGS / targeted panel / RNA-seq 分析场景
-- human、mouse、C. elegans 以及其他非人类物种的工具选择约束
+- human 和 non-human 两类分析模式，具体工具限制来自维护的 profile
+- 支持英文和中文指令输入，默认生成更国际化、以英文为主的交付文件
+- 默认新手模式，并提供受控开启的专家模式
+- 面向临床分析意图的 presets，减少新手直接选择 caller 的负担
+- FASTQ 样本命名规则推断和 data sanity report 生成
 - 测序类型、物种、基因组版本、FASTQ 路径、命名规则、BED 文件、项目名、输出路径、分析步骤和计算环境的对话采集
 - 基于软件 profile 的物种感知工具选择
 - 通过生成 R/Python 脚本自动构建 sample sheet
 - `project_config.yaml` 生成
-- `run_pipeline.sh` 生成，支持 local、PBS、SLURM 等运行环境
+- `run_dryrun.sh` 和 `submit_pipeline.sh` 生成，但不自动提交集群任务
 - `run_info.md` 运行记录生成
+- `data_sanity_report.md` 生成，方便新手和 HPC 用户复核
 - 针对非人类数据的风险提示和工具限制
 - 通过 `evals/evals.json` 维护基础行为评测用例
 
 核心文件：
 
-- `clindet/SKILL.md`: skill 的主说明文件，定义触发场景、访谈流程、配置模板和输出规范
+- `clindet/SKILL.md`: skill 的主入口文件，定义触发场景、安全规则、工作流顺序和必读 references
+- `clindet/references/user_modes.md`: 新手模式、专家模式和专家模式 gate
+- `clindet/references/clinical_intents.yaml`: 面向临床分析意图的 presets
+- `clindet/references/input_checklists.md`: 必要输入项和访谈状态规则
+- `clindet/references/sample_naming_wizard.md`: FASTQ 命名规则推断和配对预览规则
+- `clindet/references/sample_sheet_rules.md`: sample sheet 校验规则和脚本要求
+- `clindet/references/run_type_matrix.md`: run type 映射、输出目录约定和运行命令模板
+- `clindet/references/data_sanity_report.md`: data sanity report 结构
+- `clindet/references/default_presets.yaml`: human 和 non-human 默认分析 preset
 - `clindet/references/software_profiles.yaml`: DNA 分析可用软件列表和物种限制
 - `clindet/references/software_profiles_rna.yaml`: RNA 分析可用软件列表和物种限制
 - `clindet/evals/evals.json`: 用于验证 skill 行为的测试提示和期望输出
@@ -73,6 +94,7 @@ YULUMINA 的目标不是把所有知识写成静态文档，而是把生物信�
 - **No silent assumptions**: 对高风险推断保持克制，例如不能仅根据 BED 文件名自动认定 genome version
 - **Reference-backed choices**: 工具选择应来自 `references/` 中维护的 profile，而不是临时发挥
 - **Evaluable behavior**: 每个 skill 都应逐步补充 evals，用真实 prompt 验证关键行为
+- **English-first internationalization**: 支持双语输入，但生成文件和技术输出默认保持英文为主，方便国际化协作
 
 ## 开发流程
 

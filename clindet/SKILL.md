@@ -2,601 +2,261 @@
 name: clindet
 description: >
   Use this skill whenever a scientist asks to analyze NGS data (WES, WGS, targeted panel, or RNA-seq) using the Clindet Snakemake pipeline.
-  The skill interviews the scientist to understand their sequencing experiment, then generates a project folder with four files:
-  (1) `project_config.yaml` with pipeline parameters, (2) `sample_sheet.csv` listing FASTQ files and sample metadata,
-  (3) `run_pipeline.sh` — an executable shell script to run the pipeline on SLURM or locally,
-  and (4) `run_info.md` — a run summary with user name, date, and the snakemake command. Trigger when the user mentions "Clindet", "clindet pipeline",
-  "NGS analysis", "WES analysis", "WGS pipeline", "targeted panel", "target panel sequencing", "panel seq",
-  "RNA-seq pipeline", "sequencing data", "FASTQ analysis", "variant calling", "somatic mutation", "CNV calling",
-  "SV calling", or any clinical sequencing analysis task.
+  The skill interviews the scientist to understand their sequencing experiment, validates FASTQ/sample metadata, reads the relevant software profiles,
+  then generates a Clindet project folder containing `project_config.yaml`, `sample_sheet.csv`, `run_dryrun.sh`, `submit_pipeline.sh`,
+  `run_info.md`, `data_sanity_report.md`, and sample sheet generation scripts. Trigger when the user mentions "Clindet", "clindet pipeline", "NGS analysis", "WES analysis",
+  "WGS pipeline", "targeted panel", "target panel sequencing", "panel seq", "RNA-seq pipeline", "sequencing data", "FASTQ analysis",
+  "variant calling", "somatic mutation", "CNV calling", "SV calling", "测序数据分析", "WES分析", "WGS分析", "靶向panel",
+  "RNA-seq分析", "FASTQ分析", "突变检测", "体细胞突变", "CNV分析", "SV分析", or any clinical sequencing analysis task.
 ---
 
 # Clindet Pipeline Skill
 
-This skill helps you configure and run the Clindet Snakemake pipeline for clinical NGS analysis (WES, WGS, targeted panel, RNA-seq).
+This skill helps configure and prepare Clindet Snakemake projects for clinical NGS analysis, including WES, WGS, targeted panel, and RNA-seq.
+
+## Language Policy
+
+This skill supports both English and Chinese user instructions.
+
+- Accept input in English, Chinese, or a mixture of both.
+- Use English as the default language for generated files, script comments, config comments, run summaries, and final deliverable descriptions.
+- Use Chinese in conversation when the scientist writes primarily in Chinese, but keep technical field names, filenames, command-line flags, YAML keys, CSV columns, and software names in English.
+- If the scientist explicitly requests Chinese deliverables, write human-readable Markdown sections in Chinese while keeping machine-readable files and command syntax in English.
+- Prefer internationally readable terminology: `human`, `non_human`, `WES`, `WGS`, `targeted panel`, `RNA-seq`, `sample_sheet.csv`, `project_config.yaml`, `SLURM`, and `Snakemake`.
+
+## Required References
+
+Read these local reference files before generating final deliverables:
+
+- `references/input_checklists.md` — required and optional inputs, with human vs non-human handling
+- `references/user_modes.md` — beginner mode, expert mode, and expert-mode gate
+- `references/run_type_matrix.md` — run type mapping, output folder contract, and command templates
+- `references/sample_sheet_rules.md` — sample sheet columns, validation rules, and script requirements
+- `references/default_presets.yaml` — default human and non-human presets
+- `references/clinical_intents.yaml` — clinical intent presets for beginner-friendly analysis selection
+- `references/sample_naming_wizard.md` — FASTQ naming inference and pairing review workflow
+- `references/data_sanity_report.md` — required `data_sanity_report.md` structure
+- `references/software_profiles.yaml` — allowed DNA tools by species/profile
+- `references/software_profiles_rna.yaml` — allowed RNA tools by species/profile
+
+## Safety Rules
+
+These rules are mandatory and take precedence over the normal workflow:
+
+1. **Do not directly run Snakemake** unless the scientist explicitly says they want to start the run now (for example: "start running", "submit now", "run the pipeline", "开始运行", or "现在提交").
+2. **Default to beginner mode.** Expert mode is available only when the user provides the exact gate defined in `references/user_modes.md`; do not offer expert mode proactively.
+3. **Default to generating scripts only or dry-run commands.** Always generate `run_dryrun.sh` first.
+4. **Do not automatically submit jobs.** This skill must not run `sbatch`, `qsub`, or a background `nohup snakemake` submission command. Generate `submit_pipeline.sh` for expert review only.
+5. **SLURM/PBS submission requires expert review outside this skill.** Even if the scientist asks for a cluster run, generate and show the command, but do not submit it.
+6. **Do not delete or overwrite an existing project directory** unless the scientist explicitly confirms that overwriting is acceptable.
+7. **If any target file already exists**, such as `project_config.yaml`, `sample_sheet.csv`, `run_dryrun.sh`, `submit_pipeline.sh`, `run_info.md`, `data_sanity_report.md`, `generate_sample_sheet.R`, or `generate_sample_sheet.py`, either back it up with a timestamped suffix or ask the scientist before replacing it.
 
 ## Workflow
 
-When a scientist describes their sequencing experiment and analysis needs:
+When a scientist describes an analysis request, proceed in this order.
 
-### Step 1: Interview the scientist
+### Step 0: Set User Mode
 
-Collect the following information through conversation. Not all are mandatory — defaults exist for missing fields.
+Read `references/user_modes.md`.
 
-| # | Question | Purpose | Default |
-|---|----------|---------|---------|
-| 1 | **Run type** — WES, WGS, targeted panel, or RNA-seq? | Determines which pipeline wrapper to use. | (required) |
-| 2 | **Species / Genome version** — What organism? (human, mouse, C. elegans, etc.) → then ask which genome version (b37/hg19/hg38 for human, mm10/mm39 for mouse, WBcel235 for worm, etc.). **Even if you can infer the genome version from a BED filename, do not assume — explicitly confirm with the user.** | Determines species → loads software profile. **If not human, warn the user about untested risk.** | (required) |
-| 3 | **FASTQ location** — Directory containing FASTQ files. | For scanning and auto-generating the sample sheet. | (required) |
-| 4 | **Tumor/Normal naming convention** — How the scientist names their files. Listen to natural language: e.g., "样本名MM-014这种, T是Tumor, N是Normal", "T_开头是肿瘤, N_开头是对照", etc. | Used to write the pattern-matching script. | — |
-| 5 | **Is this paired-end (PE) or single-end (SE)?** | Affects R1/R2 columns. | PE |
-| 6 | **Target BED** — Path to the target capture BED file. Required for WES and targeted panel. If the user doesn't provide one, you must ask and help them verify it matches the genome version. | Used for on-target analysis. | User must provide |
-| 7 | **Project name** — A name for this analysis project. | Written into the sample sheet and output directory. | (required) |
-| 8 | **Output directory** — Where to write results. | Set in `project.output_dir`. | Same as working dir |
-| 9 | **Analysis steps needed** — Mutation calling (SNV/indel), CNV, SV, QC (conpair, multiqc), case report? | Selects which stages to run. | All available |
-| 10 | **Somatic SNV/indel callers** — Which tools? | See available list in reference section. | Common defaults |
-| 11 | **CNV callers** — Which tools? | See available list. | Common defaults |
-| 12 | **SV callers** — Which tools? | See available list. | Common defaults |
-| 13 | **RNA-specific** — Quantification (salmon/kallisto/RSEM)? Fusion (arriba)? Immune (TRUST4)? | Only for RNA runs. | Common defaults |
-| 14 | **Compute environment** — Local, PBS cluster, or SLURM? | Determines Snakemake execution command. | Local |
-| 15 | **R interpreter** — Path to R (e.g., `/opt/conda/envs/r_env/bin/R`)? | Used to run the R sample sheet script. | `R` (system default) |
-| 16 | **Python interpreter** — Path to Python (e.g., `/opt/conda/envs/py_env/bin/python`)? | Used to run the Python sample sheet script. | `python3` (system default) |
+- Use beginner mode by default.
+- Enable expert mode only when the exact expert-mode gate appears in the user's message.
+- In beginner mode, do not ask the user to choose individual callers unless they explicitly ask.
+- Prefer clinical intent presets and safe defaults.
 
-### Step 2: Generate `project_config.yaml`
+### Step 1: Classify The Run
 
-**First, determine the species from the user's data.** Ask what organism they are working with, then confirm the genome version. The species selects which software profile to use:
+Determine:
 
-- **DNA runs (WES/WGS/panel):** read `references/software_profiles.yaml`
-- **RNA runs:** read `references/software_profiles_rna.yaml`
+- run family: DNA or RNA
+- user run type: WES, WGS, targeted panel, or RNA-seq
+- Clindet `run_type` using `references/run_type_matrix.md`
+- species class: `human` or `non_human`
+- actual organism and genome version
+- read layout: DNA runs must be paired-end; RNA-seq may be paired-end or single-end
+- clinical intent, using `references/clinical_intents.yaml` when the user describes a goal instead of specific tools
 
-**⚠️ Non-human warning (applies to both DNA and RNA):** If the data is NOT human, you MUST warn the user before proceeding:
-> "This pipeline is primarily designed and tested for human (Homo sapiens) clinical NGS analysis. Non-human analysis is at your own risk — the pipeline has not been validated for [species] and may fail at various steps. Only basic, validated tools will be available for your analysis."
+For non-human data, warn the scientist:
 
-**Tool restrictions for non-human:**
-- **DNA:** Do NOT offer human-specific tools (conpair, ASCAT, igcaller, BRASS, linx, purple, case_report, multiqc, etc.)
-- **RNA:** Do NOT offer human-specific tools (arriba fusion, TRUST4 immune repertoire, isofox, etc.)
-- Only the tools listed in the species profile (`software_profiles.yaml` for DNA, `software_profiles_rna.yaml` for RNA) may be used for non-human species.
+> This pipeline is primarily designed and tested for human (Homo sapiens) clinical NGS analysis. Non-human analysis is at your own risk — the pipeline has not been validated for this organism and may fail at various steps. Only basic, validated tools will be available for your analysis.
 
-**`recal_BQSR` rule:** Always default to `False`. This controls whether GATK ApplyBQSR (base quality score recalibration) runs. Only set to `True` if an experienced bioinformatician explicitly requests it. For typical clinical NGS analysis, BQSR is not needed.
+Do not offer human-only stages or tools for non-human analyses.
 
-Use this exact structure, selecting only the tools permitted by the species profile:
+### Step 2: Collect Missing Inputs
 
-```yaml
-project:
-  output_dir: '/path/to/output'
-  genome_version: '<genome_version>'    # b37, hg19, hg38, WBcel235, etc.
-  recal_BQSR: False                     # GATK ApplyBQSR. Default False. Only expert用户主动要求才改为 True.
-  vcf2maf: 'raw'                        # VCF to MAF conversion mode
-  sample_sheet: '/path/to/sample_sheet.csv'
+Use `references/input_checklists.md` as a state checklist. Ask only for missing required information.
 
-run_params:
-  stages:
-    - conpair           # sample swap check
-    - call_mut          # SNV/indel calling
+Critical rules:
 
-  # Somatic SNV/indel callers (tumor-normal paired)
-  somatic_caller_list:
-    - HaplotypeCaller
-    - strelkasomaticmanta
-    - cgppindel
-    - caveman
-    - muse
-    # - deepvariant    # comment out to disable
-    - Mutect2
+- WES, WGS, and targeted panel runs do **not** support single-end data. If the scientist provides DNA single-end data, stop and explain that Clindet DNA analysis requires paired-end FASTQs.
+- Confirm genome version explicitly. Do not infer it from a BED filename.
+- For WES and targeted panel, ask for the target BED path and confirm it matches the selected genome version.
+- If the user gives unclear FASTQ naming rules, inspect the FASTQ directory before asking additional questions.
+- Ask for the scientist/user name for `run_info.md`.
+- Ask for the Clindet installation path if the run command needs a profile path.
 
-  # Germline SNV/indel callers
-  germ_caller_list:
-    - sage
-    - caveman
+### Step 3: Select Tools And Preset
 
-  # CNV callers
-  somatic_cnv_list:
-    - defulet
-    - ASCAT
-    - facets
+Read the relevant software profile before selecting tools:
 
-  # SV callers
-  somatic_sv_list:
-    - BRASS
-    - delly
-    - gridss
-    - igcaller
-    - linx
-    - svaba
-    - Manta
+- DNA runs: `references/software_profiles.yaml`
+- RNA runs: `references/software_profiles_rna.yaml`
 
-  # Tumor-only (no normal) callers
-  tumor_only_caller:
-    - sage
-    - HaplotypeCaller
-    - freebayes
-    - strelka
-    - vardict
-    - varscan2
-  tumor_only_cnv_caller:
-    - none
+If the user asks for a "standard" workflow or does not specify tools, start from `references/default_presets.yaml`.
+If the user describes a clinical goal, select the closest preset from `references/clinical_intents.yaml`.
 
-  # SV caller to use with PURPLE
-  purple_sv: "gridss"
-```
+Preset policy:
 
-Select only the tools relevant to the scientist's needs. Remove unused entries.
+- For `human`, use the matching human preset and then adjust to the user's requested stages.
+- For `non_human`, use the matching non-human preset, then intersect every selected stage/caller with the relevant software profile.
+- If the user requests a tool outside the allowed profile, explain that it is unavailable for the selected species class and suggest the closest allowed alternative.
+- In beginner mode, summarize the selected clinical intent instead of presenting a long caller list.
 
-#### RNA-seq config template
-
-For RNA runs, the config structure is different — no tumor/normal pairing, no CNV/SV callers. The stages are quantification tools and `rna_caller_list` controls mutation callers:
+Always set:
 
 ```yaml
-project:
-  output_dir: '/path/to/output'
-  genome_version: '<genome_version>'    # b37, hg38, mm10, WBcel235, etc.
-  recal_BQSR: False                     # not typically used for RNA
-  vcf2maf: 'raw'
-  sample_sheet: '/path/to/sample_sheet.csv'
-
-run_params:
-  stages:
-    - salmon              # RNA quantification
-    - RSEM                # RNA quantification
-    - kallisto            # RNA quantification
-    # - arriba             # fusion detection
-    # - isofox             # isoform expression
-    # - TRUST4             # immune repertoire
-
-  rna_caller_list:
-    - default             # use pipeline default mutation callers
-    # - sentieon
-    # - Mutect2_filter
-    # - vardict
-    # - varscan2
-    # - lofreq
+recal_BQSR: False
 ```
 
-### Step 3: Generate `sample_sheet.csv`
+Only set `recal_BQSR: True` if an experienced bioinformatician explicitly requests it.
 
-The sample sheet is the central metadata file listing all FASTQ files and sample metadata. **Do NOT write `sample_sheet.csv` directly** — instead, write an auto-generation script (R preferred, Python acceptable), then **run that script** to produce the CSV. The CSV must be an output of the script, not a manually constructed file. The workflow is:
+### Step 4: Design And Validate Sample Sheet Logic
 
-1. Write `generate_sample_sheet.R` (and Python equivalent) based on naming rules inferred from the scientist's natural language description
-2. **Try to run the R or Python script** to produce `sample_sheet.csv`
-3. **If R/Python is not available in the environment**, do NOT write the CSV manually. Instead, inform the user: "R/Python is not available in this environment. I have generated the script at `<scripts/generate_sample_sheet.R>`, please run it yourself to generate the sample sheet." Then continue with the remaining deliverables (project_config.yaml, run_pipeline.sh, run_info.md) — the CSV will be filled in after the user runs the script.
-4. Show the user a preview of the generated CSV (if available)
-5. Save both scripts to the `scripts/` directory
+Follow `references/sample_sheet_rules.md` and `references/sample_naming_wizard.md`.
 
-The scripts scan the FASTQ directory and build the CSV automatically based on naming rules inferred from the scientist's natural language description.
+Required behavior:
 
-#### Understanding naming conventions from natural language
+- Do not manually write `sample_sheet.csv`.
+- Inspect the FASTQ directory when possible and show a compact filename/pairing preview.
+- Infer tumor/normal, R1/R2, and sample ID patterns from the user's description and the observed filenames.
+- For DNA runs, require both R1 and R2 for every tumor FASTQ set and for every matched normal FASTQ set.
+- For RNA-seq, allow single-end data and write empty `R2_file_path` values when applicable.
+- Validate expected FASTQ counts, sample IDs, R1/R2 pairing, tumor/normal pairing, ignored files, duplicated sample IDs, and empty sample IDs before finalizing the matching rules.
+- Show a compact sample sheet preview or planned pairing summary before writing deliverables.
+- If matching is ambiguous, ask for clarification before writing files.
 
-The scientist will describe their file naming in everyday terms, e.g.:
+### Step 5: Confirm Before Writing Final Deliverables
 
-> "样本名是MM-014这样的, 加数字,T代表Tumor,N代表Normal,R1/R2靠_1和_2区分"
-> → Sample IDs like `MM-014`, `MM-015`... suffix `T` = tumor, `N` = normal, R1/R2 by `_1`/`_2`
+Before writing files, summarize:
 
-> "T_开头是肿瘤样本, N_开头是正常样本, 后面跟着患者ID"
-> → Files starting with `T_` = tumor, `N_` = normal, patient ID follows the prefix
+- project folder path
+- run type and Clindet `run_type`
+- species class and genome version
+- FASTQ directory and detected sample count
+- paired vs tumor-only or RNA sample layout
+- selected user mode
+- selected clinical intent or preset
+- selected stages and callers, with detailed callers hidden in beginner mode unless needed
+- target BED path, if applicable
+- execution mode: scripts only, local dry-run, local real run, PBS, or SLURM
+- statement that cluster submission will not be performed automatically
+- whether any existing files will be backed up or replaced
 
-> "文件名里有case和control, case是肿瘤, control是对照"
-> → Files with `case` = tumor, `control` = normal
+Ask for confirmation if any sample pairing, output path, target BED, or execution mode is ambiguous.
 
-From this description you must infer:
-- **Tumor marker** — pattern that identifies a FASTQ as tumor (e.g., `T`, `tumor`, `case`, `T_`)
-- **Normal marker** — pattern that identifies a FASTQ as normal (e.g., `N`, `normal`, `control`, `N_`)
-- **R1 marker** — pattern distinguishing read 1 (e.g., `_R1`, `_1`, `_R1_001`)
-- **R2 marker** — pattern distinguishing read 2 (e.g., `_R2`, `_2`, `_R2_001`)
-- **Sample ID pattern** — regex to extract the sample identifier from the filename (e.g., `MM-[0-9]+` for "MM-014这种加数字")
+### Step 6: Write Project Deliverables
 
-If the scientist is unsure or says "just pair tumor/normal by the same ID", inspect the filenames yourself using `list.files()` or `ls` on the FASTQ directory to discover the pattern.
+Create the project folder according to `references/run_type_matrix.md`:
 
-#### Resolving `Target_file_bed`
-
-For WES / targeted panel, the `Target_file_bed` column is **required** in every row of the sample sheet.
-
-**Resolution order:**
-
-1. **If the user provides a specific BED path → confirm it matches the genome version.** For example: "您提供的BED路径是 `/path/to/b37.exon.bed`, 这对应b37基因组, 请问您的数据也是b37吗?" Never silently infer the genome version from the BED filename.
-2. **If the user does NOT provide one → ask them for the path**, and also verify it matches the selected genome version (b37 / hg19 / hg38). Show the user the expected path pattern from the reference below to help them locate it.
-3. For WGS this column is not needed by the pipeline — leave it empty or fill with a genome BED.
-
-Reference — default BED paths per genome version (from the pipeline config):
-| Genome | Default WES BED |
-|--------|----------------|
-| b37 | `<clindet>/reference/b37/b37.exon.bed` |
-| hg19 | `.../hg19/hg19.exon.bed` |
-| hg38 | `.../hg38/hg38.bed` |
-
-These are only examples — the actual BED path depends on the user's local setup. Always ask and confirm.
-
-#### For WES / WGS / targeted panel (DNA)
-
-Required columns:
-
-| Column | Description |
-|--------|-------------|
-| `Tumor_R1_file_path` | Full path to tumor R1 FASTQ |
-| `Tumor_R2_file_path` | Full path to tumor R2 FASTQ (leave empty for SE) |
-| `Normal_R1_file_path` | Full path to matched normal R1 FASTQ (leave empty for tumor-only) |
-| `Normal_R2_file_path` | Full path to matched normal R2 FASTQ |
-| `Sample_name` | Unique sample ID |
-| `Target_file_bed` | Path to target BED file |
-| `Project` | Project name (same for all rows) |
-
-##### Auto-generation script
-
-Write an R script following this template. Replace the `<PLACEHOLDER>` patterns with the actual patterns inferred from the user's description. Ask the user where they want the scripts saved.
-
-**Save the R script as `generate_sample_sheet.R`** and **also write an equivalent Python version as `generate_sample_sheet.py`** with the same logic. Both scripts should be saved to the user-specified directory (default: the project deliverables folder).
-
-R template:
-
-```r
-library(tidyverse)
-
-fastq_dir <- '/path/to/fastq/directory'
-target_bed <- '/path/to/target.bed'   # resolved from user input
-project_name <- 'PROJECT_NAME'
-
-# List all FASTQ files recursively
-all_files <- list.files(fastq_dir,
-    pattern = '\\.fq\\.gz$|\\.fastq\\.gz$|\\.fq$|\\.fastq$',
-    full.names = TRUE, recursive = TRUE)
-
-# --- Replace these with patterns inferred from the user's description ---
-# Tumor marker: e.g., 'T' from "T代表Tumor"
-tumor_files <- all_files[str_detect(all_files, '<TUMOR_MARKER>')]
-normal_files <- all_files[str_detect(all_files, '<NORMAL_MARKER>')]
-
-# Split R1/R2: e.g., '_1' vs '_2' or '_R1' vs '_R2'
-tumor_f1 <- tumor_files[str_detect(tumor_files, '<R1_MARKER>')]
-tumor_f2 <- tumor_files[str_detect(tumor_files, '<R2_MARKER>')]
-normal_f1 <- normal_files[str_detect(normal_files, '<R1_MARKER>')]
-normal_f2 <- normal_files[str_detect(normal_files, '<R2_MARKER>')]
-
-# Sample ID: e.g., 'MM-[0-9]+' from "MM-014加数字"
-sample_id_pattern <- '<SAMPLE_ID_REGEX>'
-
-tumor_info <- data.frame(
-    Tumor_R1_file_path = tumor_f1,
-    Tumor_R2_file_path = tumor_f2,
-    Sample_name = str_extract(tumor_f1, sample_id_pattern),
-    stringsAsFactors = FALSE
-)
-
-normal_info <- data.frame(
-    Normal_R1_file_path = normal_f1,
-    Normal_R2_file_path = normal_f2,
-    Sample_name = str_extract(normal_f1, sample_id_pattern),
-    stringsAsFactors = FALSE
-)
-
-# Join tumor and normal by sample ID
-sample_sheet <- left_join(tumor_info, normal_info, by = 'Sample_name')
-
-# Add constant columns
-sample_sheet$Target_file_bed <- target_bed
-sample_sheet$Project <- project_name
-
-# Reorder columns
-sample_sheet <- sample_sheet %>%
-    select(Tumor_R1_file_path, Tumor_R2_file_path,
-           Normal_R1_file_path, Normal_R2_file_path,
-           Sample_name, Target_file_bed, Project)
-
-write_csv(sample_sheet, 'sample_sheet.csv', quote = 'needed')
-```
-
-Python equivalent (uses `pandas` for clean DataFrame logic):
-
-```python
-#!/usr/bin/env python3
-"""Generate sample_sheet.csv for Clindet WES/WGS/panel analysis."""
-import pandas as pd
-import os
-import re
-import sys
-
-fastq_dir = '/path/to/fastq/directory'
-target_bed = '/path/to/target.bed'
-project_name = 'PROJECT_NAME'
-
-# List all FASTQ files recursively
-all_files = []
-for root, dirs, files in os.walk(fastq_dir):
-    for f in files:
-        if f.endswith(('.fq.gz', '.fastq.gz', '.fq', '.fastq')):
-            all_files.append(os.path.join(root, f))
-
-# --- Replace these with patterns inferred from the user's description ---
-tumor_pattern = re.compile(r'<TUMOR_MARKER>')
-normal_pattern = re.compile(r'<NORMAL_MARKER>')
-r1_pattern = re.compile(r'<R1_MARKER>')
-r2_pattern = re.compile(r'<R2_MARKER>')
-sample_id_pattern = re.compile(r'<SAMPLE_ID_REGEX>')
-
-tumor_files = [f for f in all_files if tumor_pattern.search(f)]
-normal_files = [f for f in all_files if normal_pattern.search(f)]
-
-tumor_f1 = sorted([f for f in tumor_files if r1_pattern.search(f)])
-tumor_f2 = sorted([f for f in tumor_files if r2_pattern.search(f)])
-normal_f1 = sorted([f for f in normal_files if r1_pattern.search(f)])
-normal_f2 = sorted([f for f in normal_files if r2_pattern.search(f)])
-
-def extract_sample_id(file_list):
-    return [m.group() if (m := sample_id_pattern.search(f)) else '' for f in file_list]
-
-tumor_info = pd.DataFrame({
-    'Tumor_R1_file_path': tumor_f1,
-    'Tumor_R2_file_path': tumor_f2,
-    'Sample_name': extract_sample_id(tumor_f1),
-})
-normal_info = pd.DataFrame({
-    'Normal_R1_file_path': normal_f1,
-    'Normal_R2_file_path': normal_f2,
-    'Sample_name': extract_sample_id(normal_f1),
-})
-
-sample_sheet = tumor_info.merge(normal_info, on='Sample_name', how='left')
-sample_sheet['Target_file_bed'] = target_bed
-sample_sheet['Project'] = project_name
-sample_sheet = sample_sheet[['Tumor_R1_file_path', 'Tumor_R2_file_path',
-                             'Normal_R1_file_path', 'Normal_R2_file_path',
-                             'Sample_name', 'Target_file_bed', 'Project']]
-
-sample_sheet.to_csv('sample_sheet.csv', index=False)
-print(f"Sample sheet written: {len(sample_sheet)} samples")
-```
-
-**Note:** If pandas is not available, use the standard library version instead (replace `pd.DataFrame` merge logic with `csv` module and dict lookup). Ask the user about their Python environment during the interview (#15).
-
-**Adapt the scripts to the user's actual naming convention.** For example:
-- If R1/R2 are distinguished by `_R1`/`_R2`, use those instead of `_1`/`_2`
-- If the sample ID is before a delimiter (e.g., `SAMPLE001_T_R1.fq.gz`), adjust the regex to extract it accordingly
-- If some samples are tumor-only (no normal), the merge/join will naturally produce `NaN` in Normal columns
-
-**Run the script** using the user-specified R or Python interpreter (interview #15/#16) to generate `sample_sheet.csv`, then show the user a preview table for confirmation. Do NOT write the CSV manually. If the interpreter is unavailable, tell the user the script path and ask them to run it, then continue with other deliverables. Save both `generate_sample_sheet.R` and `generate_sample_sheet.py` to the scripts output directory.
-
-##### Tumor-only samples
-
-Samples without a matched normal will have `NA` in `Normal_R1_file_path` and `Normal_R2_file_path`. The pipeline handles these as unpaired samples automatically.
-
-##### For targeted panel
-
-The sample sheet format is identical to WES. Only the `Target_file_bed` value differs — it points to the panel-specific BED instead of a WES exome BED. The script structure is the same.
-
-#### For RNA-seq
-
-| Column | Description |
-|--------|-------------|
-| `R1_file_path` | Full path to R1 FASTQ (or single-end FASTQ) |
-| `R2_file_path` | Full path to R2 FASTQ (leave empty for SE) |
-| `Sample_name` | Unique sample ID |
-
-Example:
-```csv
-R1_file_path,R2_file_path,Sample_name
-/data/fastq/SAMPLE001_R1.fq.gz,/data/fastq/SAMPLE001_R2.fq.gz,SAMPLE001
-/data/fastq/SAMPLE002_R1.fq.gz,,SAMPLE002
-```
-
-##### Auto-generation script
-
-RNA is simpler than DNA — no tumor/normal pairing, no BED file. Write an R script and a Python equivalent. **Save as `generate_sample_sheet.R` and `generate_sample_sheet.py`** to the user-specified scripts directory.
-
-R template:
-
-```r
-library(tidyverse)
-
-fastq_dir <- '/path/to/fastq/directory'
-project_name <- 'PROJECT_NAME'
-
-# List all FASTQ files recursively
-all_files <- list.files(fastq_dir,
-    pattern = '\\.fq\\.gz$|\\.fastq\\.gz$|\\.fq$|\\.fastq$',
-    full.names = TRUE, recursive = TRUE)
-
-# --- Replace these with patterns inferred from the user's description ---
-# R1 marker: e.g., '_R1', '_1', '_R1_001'
-r1_files <- all_files[str_detect(all_files, '<R1_MARKER>')]
-# R2 marker: e.g., '_R2', '_2', '_R2_001' (empty for SE)
-r2_files <- all_files[str_detect(all_files, '<R2_MARKER>')]
-
-# Sample ID: e.g., 'SAMPLE[0-9]+' or extract before the first marker
-sample_id_pattern <- '<SAMPLE_ID_REGEX>'
-
-sample_sheet <- data.frame(
-    R1_file_path = r1_files,
-    R2_file_path = r2_files[match(str_extract(r1_files, sample_id_pattern),
-                                   str_extract(r2_files, sample_id_pattern))],
-    Sample_name = str_extract(r1_files, sample_id_pattern),
-    stringsAsFactors = FALSE
-)
-
-write_csv(sample_sheet, 'sample_sheet.csv')
-```
-
-Python equivalent (uses `pandas`):
-
-```python
-#!/usr/bin/env python3
-"""Generate sample_sheet.csv for Clindet RNA-seq analysis."""
-import pandas as pd
-import os
-import re
-
-fastq_dir = '/path/to/fastq/directory'
-
-all_files = []
-for root, dirs, files in os.walk(fastq_dir):
-    for f in files:
-        if f.endswith(('.fq.gz', '.fastq.gz', '.fq', '.fastq')):
-            all_files.append(os.path.join(root, f))
-
-r1_pattern = re.compile(r'<R1_MARKER>')
-r2_pattern = re.compile(r'<R2_MARKER>')
-sample_id_pattern = re.compile(r'<SAMPLE_ID_REGEX>')
-
-r1_files = sorted([f for f in all_files if r1_pattern.search(f)])
-r2_files = sorted([f for f in all_files if r2_pattern.search(f)])
-
-def extract_id(file_list):
-    return [m.group() if (m := sample_id_pattern.search(f)) else '' for f in file_list]
-
-r1_ids = extract_id(r1_files)
-r2_ids = extract_id(r2_files)
-
-sample_sheet = pd.DataFrame({
-    'R1_file_path': r1_files,
-    'Sample_name': r1_ids,
-})
-r2_df = pd.DataFrame({
-    'R2_file_path': r2_files,
-    'Sample_name': r2_ids,
-})
-sample_sheet = sample_sheet.merge(r2_df, on='Sample_name', how='left')
-sample_sheet = sample_sheet[['R1_file_path', 'R2_file_path', 'Sample_name']]
-
-sample_sheet.to_csv('sample_sheet.csv', index=False)
-print(f"Sample sheet written: {len(sample_sheet)} samples")
-```
-
-Adapt the patterns to the user's naming convention. For single-end data, the `R2_file_path` column will be all empty (NaN). Save both `generate_sample_sheet.R` and `generate_sample_sheet.py` to the scripts output directory.
-
-### Step 4: Generate deliverables folder
-
-Ask the user for their name and where they want the generated scripts saved. Then create a project folder containing the deliverables:
-
-```
-<project_name>/
+```text
+<output_dir>/<project_name>/
 ├── project_config.yaml
 ├── sample_sheet.csv
-├── run_pipeline.sh
+├── run_dryrun.sh
+├── submit_pipeline.sh
 ├── run_info.md
-└── scripts/                    ← user-specified location (default: inside project folder)
+├── data_sanity_report.md
+└── scripts/
     ├── generate_sample_sheet.R
     └── generate_sample_sheet.py
 ```
 
-#### 4a. Generate `run_pipeline.sh`
+#### `project_config.yaml`
 
-Ask the user: **"Do you want to submit to a SLURM cluster or run locally?"**
+DNA template:
 
-- **SLURM cluster** — Use the background submission command:
-  ```bash
-  nohup snakemake -j 50 \
-    --config run_type=<run_type> \
-    --profile /path/to/clindet/workflow/config_slurm \
-    --configfile /path/to/<project_name>/project_config.yaml \
-    --rerun-triggers mtime --benchmark-extended \
-    --use-singularity --singularity-args "--bind /public/home/:/public/home/,/public/ClinicalExam/lj_sih:/public/ClinicalExam/lj_sih" \
-    --latency-wait 300 --use-conda --conda-frontend conda -k \
-    >> /path/to/<project_name>/pipeline.log &
-  ```
+```yaml
+project:
+  output_dir: '<output_dir>'
+  genome_version: '<genome_version>'
+  recal_BQSR: False
+  vcf2maf: 'raw'
+  sample_sheet: '<project_folder>/sample_sheet.csv'
 
-- **Local run** — Use the dry-run command first (remove `-n` when ready to execute):
-  ```bash
-  snakemake -c 30 \
-    --config run_type=<run_type> \
-    --configfile /path/to/<project_name>/project_config.yaml \
-    --rerun-triggers mtime --benchmark-extended \
-    --use-singularity --singularity-args "--bind /public/home/:/public/home/,/public/ClinicalExam/lj_sih:/public/ClinicalExam/lj_sih" \
-    --latency-wait 300 --use-conda --conda-frontend conda -k -n
-  ```
-
-**`run_type` value:**
-| Data type | `--config run_type` |
-|-----------|-------------------|
-| WES | `wes` |
-| Targeted panel | `wes` |
-| WGS | `wgs` |
-| RNA-seq | `rna` |
-
-Replace `/path/to/clindet/` with the actual path to the clindet installation (ask the user if unsure). Replace `/path/to/<project_name>/` with the actual output directory chosen by the user.
-
-Write the command into `run_pipeline.sh` and make it executable with `chmod +x run_pipeline.sh`.
-
-#### 4b. Generate `run_info.md`
-
-Create a Markdown file that documents the analysis run. Include:
-
-- **User**: the scientist's name (ask them during the interview)
-- **Date**: current system time (use `date` command to get it)
-- **Project**: project name
-- **Run command**: the exact snakemake command (same as in `run_pipeline.sh`)
-
-Format:
-
-```markdown
-# Analysis Run Info
-
-- **User**: <user_name>
-- **Date**: <current_system_time>
-- **Project**: <project_name>
-- **Genome**: <genome_version>
-- **Run type**: <run_type>
-- **Samples**: <number_of_samples>
-- **SLURM/Local**: <slurm_or_local>
-
-## Snakemake Command
-
-```bash
-<the exact snakemake command from run_pipeline.sh>
-```
+run_params:
+  stages: []
 ```
 
-### Step 5: Present a summary
+Add only the selected and allowed caller lists.
 
-Before writing any files, confirm with the scientist:
+RNA template:
 
-1. **Pipeline overview** — Briefly describe what will be run: run type, genome version, number of samples (paired vs. unpaired), and which tools.
-2. **Sample sheet preview** — Show a table of detected sample pairings.
-3. **Ask for confirmation** — Are the selected tools and stages correct? Are the FASTQ paths right? SLURM or local run? Also confirm their name for the run info.
-4. **Write all deliverables** into the project folder: `project_config.yaml`, `sample_sheet.csv`, `run_pipeline.sh`, `run_info.md`, and the `scripts/` directory with `generate_sample_sheet.R` and `generate_sample_sheet.py`.
+```yaml
+project:
+  output_dir: '<output_dir>'
+  genome_version: '<genome_version>'
+  recal_BQSR: False
+  vcf2maf: 'raw'
+  sample_sheet: '<project_folder>/sample_sheet.csv'
 
-## Available Software Reference
+run_params:
+  stages: []
+```
 
-### Genome versions and species
-| Genome | Species | Profile |
-|--------|---------|---------|
-| `b37`, `hg19`, `hg38` | Human | Full tool selection |
-| `WBcel235` | C. elegans | Limited (basic SNV/CNV/SV) |
-| `mm10`, `mm39`, `GRCm38`, `GRCm39` | Mouse | Limited (basic SNV/CNV/SV) |
-| other | Unlisted | Minimal set only |
+For RNA-seq, do not add DNA tumor/normal, CNV, or SV caller lists.
 
-### Software profiles by species
+#### `run_dryrun.sh` And `submit_pipeline.sh`
 
-**Before generating `project_config.yaml`, you MUST read the appropriate software profile:**
-- **DNA runs (WES/WGS/panel):** `references/software_profiles.yaml`
-- **RNA runs:** `references/software_profiles_rna.yaml`
+Use the command template from `references/run_type_matrix.md`.
 
-These files are maintained by the expert user and define exactly which tools are allowed per species.
+- `run_dryrun.sh` must include `-n`.
+- `submit_pipeline.sh` must be generated for expert review only.
+- Targeted panel uses `--config run_type=wes`.
+- Do not submit SLURM/PBS jobs automatically.
+- Make both scripts executable with `chmod +x`.
 
-Selection rules:
-1. **Human** — The user can choose any combination of tools from the full list. Present the options and let them decide.
-2. **Non-human (C. elegans, mouse, etc.)** — Only the tools defined in the species profile are available. Do NOT offer tools outside this list. These are the validated defaults for that species.
-3. **If the user requests a tool not in their species profile** — inform them it's not available for their species and suggest the closest alternative from the allowed list.
-4. **Tumor/case report stages** (`conpair`, `case_report`) are human-specific. Do not enable them for non-human species.
+#### Sample Sheet Scripts
 
-### Analysis stages
-| Stage | Description |
-|-------|-------------|
-| `conpair` | Cross-sample contamination / sample swap check |
-| `call_mut` | Somatic SNV/indel mutation calling |
-| `case_report` | Generate per-sample HTML cancer report |
-| `multiqc` | Aggregate MultiQC report |
+Follow `references/sample_sheet_rules.md`.
 
-### Somatic SNV/indel callers
-`HaplotypeCaller`, `strelkasomaticmanta`, `cgppindel`, `caveman`, `muse`, `deepvariant`, `Mutect2`, `sage`, `lofreq`, `vardict`, `varscan2`, `freebayes`, `sentieon`
+- Generate both `scripts/generate_sample_sheet.R` and `scripts/generate_sample_sheet.py`.
+- Run one available interpreter to produce `sample_sheet.csv`.
+- If R/Python is not available, keep the scripts and tell the user how to run them; continue generating the other deliverables.
+- Validate and preview the generated CSV after script execution.
 
-### Germline callers
-`strelkamanta`, `caveman`
+#### `run_info.md`
 
-### CNV callers
-`purple`, `ASCAT`, `facets`, `sequenza`, `freec`, `exomedepth`, `dryclean`
+Include:
 
-### SV callers
-`BRASS`, `delly`, `gridss`, `igcaller`, `linx`, `svaba`, `Manta`
+- User
+- Date from the current system time
+- Project
+- Genome
+- User run type
+- Clindet `run_type`
+- Species class
+- Sample count
+- Execution mode
+- Exact dry-run command from `run_dryrun.sh`
+- Exact submission command from `submit_pipeline.sh`, marked as not submitted
 
-### RNA quantification
-`salmon`, `kallisto`, `RSEM`, `isofox`
+#### `data_sanity_report.md`
 
-### RNA fusion / immune
-`arriba` (fusion), `TRUST4` (immune repertoire)
+Follow `references/data_sanity_report.md`.
+
+Create this file for every project and mark validation items as `OK`, `WARNING`, `BLOCKED`, or `NEEDS_REVIEW`.
+
+If any item is `BLOCKED`, do not produce a runnable `submit_pipeline.sh`; instead write a non-executable review placeholder that explains what must be fixed.
+
+### Step 7: Final Summary
+
+Report:
+
+- files created
+- sample sheet preview or validation status
+- whether Snakemake was only scripted/dry-run or actually executed
+- where to review `data_sanity_report.md`
+- reminder that `submit_pipeline.sh` requires expert review and was not submitted
+- any assumptions or unresolved items
+
+If execution was not requested, remind the scientist that the dry-run script is ready and the submission script has not been submitted.

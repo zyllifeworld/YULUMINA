@@ -1,0 +1,87 @@
+# Clinical analysis intent presets
+#
+# These presets translate user-facing clinical goals into pipeline stages/callers.
+# They are intentionally beginner-friendly. Always intersect non_human choices
+# with the relevant software profile.
+
+human:
+  tumor_normal_somatic:
+    description: "Tumor-normal somatic SNV/indel analysis with basic QC."
+    run_families: [dna]
+    stages: [conpair, call_mut, multiqc]
+    somatic_caller_list: [HaplotypeCaller, strelkasomaticmanta, cgppindel, caveman, muse, Mutect2]
+    somatic_cnv_list: []
+    somatic_sv_list: []
+  tumor_normal_somatic_cnv:
+    description: "Tumor-normal somatic SNV/indel plus CNV analysis."
+    run_families: [dna]
+    stages: [conpair, call_mut, multiqc]
+    somatic_caller_list: [HaplotypeCaller, strelkasomaticmanta, Mutect2]
+    somatic_cnv_list: [defulet, ASCAT, facets]
+    somatic_sv_list: []
+  tumor_only_screening:
+    description: "Tumor-only screening when no matched normal is available."
+    run_families: [dna]
+    stages: [call_mut, multiqc]
+    tumor_only_caller: [sage, HaplotypeCaller, freebayes, strelka, vardict, varscan2]
+    tumor_only_cnv_caller: [none]
+  cnv_focused:
+    description: "CNV-focused DNA analysis."
+    run_families: [dna]
+    stages: [call_mut, multiqc]
+    somatic_caller_list: [Mutect2]
+    somatic_cnv_list: [defulet, ASCAT, facets]
+    somatic_sv_list: []
+  sv_focused:
+    description: "SV-focused DNA analysis."
+    run_families: [dna]
+    stages: [call_mut, multiqc]
+    somatic_caller_list: [Mutect2]
+    somatic_cnv_list: []
+    somatic_sv_list: [BRASS, delly, gridss, Manta]
+  rna_quant_only:
+    description: "RNA-seq expression quantification only."
+    run_families: [rna]
+    stages: [salmon, RSEM]
+    rna_caller_list: []
+  rna_fusion:
+    description: "RNA-seq quantification plus fusion detection."
+    run_families: [rna]
+    stages: [salmon, RSEM, arriba]
+    rna_caller_list: []
+  debug_minimal:
+    description: "Minimal dry-run/debug configuration."
+    run_families: [dna, rna]
+    dna:
+      stages: [call_mut]
+      somatic_caller_list: [Mutect2]
+      tumor_only_caller: [sage]
+    rna:
+      stages: [salmon]
+      rna_caller_list: []
+
+non_human:
+  basic_variant_detection:
+    description: "Basic non-human DNA variant detection."
+    run_families: [dna]
+    stages: [call_mut]
+    somatic_caller_list: [Mutect2, lofreq]
+    somatic_cnv_list: [freec]
+    somatic_sv_list: [Manta, delly]
+    tumor_only_caller: [sage]
+    tumor_only_cnv_caller: [freec]
+  rna_quant_only:
+    description: "Non-human RNA-seq expression quantification only."
+    run_families: [rna]
+    stages: [salmon, RSEM]
+    rna_caller_list: []
+  debug_minimal:
+    description: "Minimal non-human dry-run/debug configuration."
+    run_families: [dna, rna]
+    dna:
+      stages: [call_mut]
+      somatic_caller_list: [Mutect2]
+      tumor_only_caller: [sage]
+    rna:
+      stages: [salmon]
+      rna_caller_list: []

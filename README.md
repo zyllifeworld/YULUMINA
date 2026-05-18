@@ -29,7 +29,15 @@ YULUMINA/
     ├── evals/
     │   └── evals.json
     └── references/
+        ├── clinical_intents.yaml
+        ├── data_sanity_report.md
+        ├── default_presets.yaml
+        ├── input_checklists.md
+        ├── run_type_matrix.md
+        ├── sample_naming_wizard.md
+        ├── sample_sheet_rules.md
         ├── software_profiles.yaml
+        ├── user_modes.md
         └── software_profiles_rna.yaml
 ```
 
@@ -44,19 +52,32 @@ YULUMINA/
 It currently supports:
 
 - WES, WGS, targeted panel, and RNA-seq scenarios
-- Human, mouse, C. elegans, and limited support for other non-human species
+- Human and non-human analysis modes, with detailed tool restrictions from maintained profiles
+- English and Chinese user instructions, with English-first deliverables for international readability
+- Beginner-first interaction with gated expert mode
+- Clinical intent presets for common beginner requests
+- FASTQ sample naming wizard and data sanity report generation
 - Interactive collection of sequencing type, species, genome version, FASTQ location, naming rules, BED files, project name, output directory, analysis steps, and compute environment
 - Species-aware tool selection using maintained software profiles
 - Automated sample sheet generation through generated R/Python scripts
 - `project_config.yaml` generation
-- `run_pipeline.sh` generation for local, PBS, or SLURM execution
+- `run_dryrun.sh` and `submit_pipeline.sh` generation, with no automatic cluster submission
 - `run_info.md` run summary generation
+- `data_sanity_report.md` generation for beginner/HPC review
 - Risk warnings and tool restrictions for non-human analyses
 - Basic behavior evaluation through `evals/evals.json`
 
 Key files:
 
-- `clindet/SKILL.md`: the main skill specification, including triggers, interview flow, config templates, sample sheet rules, and deliverable requirements
+- `clindet/SKILL.md`: the main skill entry point, including triggers, safety rules, workflow order, and required references
+- `clindet/references/user_modes.md`: beginner mode, expert mode, and expert-mode gate
+- `clindet/references/clinical_intents.yaml`: beginner-friendly clinical intent presets
+- `clindet/references/input_checklists.md`: required inputs and interview state rules
+- `clindet/references/sample_naming_wizard.md`: FASTQ naming inference and pairing review rules
+- `clindet/references/sample_sheet_rules.md`: sample sheet validation rules and script requirements
+- `clindet/references/run_type_matrix.md`: run type mapping, output folder contract, and command templates
+- `clindet/references/data_sanity_report.md`: data sanity report structure
+- `clindet/references/default_presets.yaml`: default human and non-human workflow presets
 - `clindet/references/software_profiles.yaml`: available DNA analysis tools and species-specific restrictions
 - `clindet/references/software_profiles_rna.yaml`: available RNA analysis tools and species-specific restrictions
 - `clindet/evals/evals.json`: representative prompts and expected behaviors for regression testing
@@ -73,6 +94,7 @@ Core principles:
 - **No silent assumptions**: avoid guessing critical values such as genome version from filenames alone
 - **Reference-backed choices**: select software and parameters from maintained files under `references/`
 - **Evaluable behavior**: keep representative prompts and expected outcomes in `evals/`
+- **English-first internationalization**: accept bilingual instructions while keeping generated files and technical outputs internationally readable
 
 ## Development Workflow
 
