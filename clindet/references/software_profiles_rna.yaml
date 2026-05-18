@@ -1,0 +1,93 @@
+# ============================================================================
+# Clindet RNA Software Profiles
+# Maintained by: [Expert Name]
+# Last updated: 2026-05-17
+#
+# This file defines which RNA analysis software is available per species.
+# RNA uses different tool categories than DNA (no somatic/germline/CNV/SV).
+# - Human: full RNA tool selection
+# - Non-human: limited to essential, validated tools only
+#
+# Claude MUST read this file before generating project_config.yaml for RNA runs
+# and restrict tool selection according to the species profile.
+# ============================================================================
+
+species_profiles:
+
+  # --------------------------------------------------------------------------
+  # Human (Homo sapiens)
+  # Genome versions: b37, hg19, hg38
+  # Full RNA analysis
+  # --------------------------------------------------------------------------
+  human:
+    display_name: "Human (Homo sapiens)"
+    genome_versions: [b37, hg19, hg38]
+
+    # RNA quantification / analysis stages
+    stages:
+      - salmon
+      - RSEM
+      - kallisto
+      - arriba          # fusion gene detection
+      - isofox          # isoform expression / immune analysis
+      - TRUST4          # immune repertoire
+
+    # RNA mutation callers
+    rna_caller_list:
+      - default
+      # - sentieon
+      # - Mutect2_filter
+      # - vardict
+      # - varscan2
+      # - lofreq
+
+  # --------------------------------------------------------------------------
+  # C. elegans (Caenorhabditis elegans)
+  # Genome version: WBcel235
+  # Basic RNA quantification only
+  # --------------------------------------------------------------------------
+  c_elegans:
+    display_name: "C. elegans (Caenorhabditis elegans)"
+    genome_versions: [WBcel235]
+
+    stages:
+      - salmon
+      - RSEM
+      - kallisto
+
+    rna_caller_list:
+      - default
+
+  # --------------------------------------------------------------------------
+  # Mouse (Mus musculus)
+  # Genome versions: mm10, mm39, GRCm38, GRCm39
+  # RNA quantification + basic mutation calling
+  # --------------------------------------------------------------------------
+  mouse:
+    display_name: "Mouse (Mus musculus)"
+    genome_versions: [mm10, mm39, GRCm38, GRCm39]
+
+    stages:
+      - salmon
+      - RSEM
+      - kallisto
+      # - arriba
+
+    rna_caller_list:
+      - default
+      # - lofreq
+
+  # --------------------------------------------------------------------------
+  # Other / Unlisted species
+  # Strict minimal set for basic RNA quantification
+  # --------------------------------------------------------------------------
+  other:
+    display_name: "Other species (unlisted)"
+    genome_versions: []
+
+    stages:
+      - salmon
+      - kallisto
+
+    rna_caller_list:
+      - default

@@ -1,0 +1,9 @@
+clindet-workspace/
+
+.DS_Store
+*.log
+*.tmp
+*.temp
+
+__pycache__/
+*.py[cod]
