@@ -42,7 +42,6 @@ species_profiles:
     germ_caller_list:
       - sage
       - caveman
-      # - strelkamanta
 
     # CNV callers
     somatic_cnv_list:
