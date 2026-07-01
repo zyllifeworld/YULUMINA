@@ -41,7 +41,7 @@ Do not block file generation if the scientist/user name is missing. Use `clindet
   - R1 marker, if paired-end or if R1 is encoded in the filename
   - R2 marker, if paired-end
   - sample ID pattern
-- Clinical intent, such as RNA quantification only, RNA fusion, or debug minimal
+- Clinical intent, such as RNA quantification only, RNA fusion, RNA mutation, or debug minimal
 - Whether mutation calling is needed, if the user's intent is not clear
 - Requested RNA callers only in expert mode or when the user explicitly asks
 

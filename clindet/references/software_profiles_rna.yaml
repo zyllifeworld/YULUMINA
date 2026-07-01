@@ -33,12 +33,17 @@ species_profiles:
       - TRUST4          # immune repertoire
 
     # RNA mutation callers
+    # These callers are available for RNA variant detection.
+    # The active list matches clinical_intents.yaml rna_mutation.
     rna_caller_list:
-      - default
+      - Mutect2
+      - strelka
+      - vardict
+      - varscan2
+      - freebayes
+      - sentieon_anno_rnaedit
       # - sentieon
       # - Mutect2_filter
-      # - vardict
-      # - varscan2
       # - lofreq
 
   # --------------------------------------------------------------------------

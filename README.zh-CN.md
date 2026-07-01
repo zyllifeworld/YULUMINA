@@ -98,6 +98,34 @@ YULUMINA 的目标不是把所有知识写成静态文档，而是把生物信�
 - **Evaluable behavior**: 每个 skill 都应逐步补充 evals，用真实 prompt 验证关键行为
 - **English-first internationalization**: 支持双语输入，但生成文件和技术输出默认保持英文为主，方便国际化协作
 
+## 安装
+
+每个 skill 独立存放在子目录中。将仓库 clone 到任意路径，再用符号链接将 skill 目录挂到 LLM 工具的 skills 目录下。这样做的好处是仓库可以继续留在开发路径中做版本管理，工具侧通过 symlink 自动同步。
+
+### Claude Code
+
+```bash
+git clone https://github.com/<user>/YULUMINA.git /your/preferred/path/YULUMINA
+ln -s /your/preferred/path/YULUMINA/clindet ~/.claude/skills/clindet
+```
+
+Claude Code 会自动扫描 `~/.claude/skills/` 下的 skill，并跟随符号链接。重启 Claude Code 后，提到 NGS 分析相关任务即可触发 `clindet` 技能。
+
+### OpenAI Codex CLI
+
+```bash
+git clone https://github.com/<user>/YULUMINA.git /your/preferred/path/YULUMINA
+ln -s /your/preferred/path/YULUMINA/clindet ~/.codex/skills/clindet
+```
+
+### 手动安装（任意 LLM 工具）
+
+```bash
+git clone https://github.com/<user>/YULUMINA.git
+```
+
+将工具指向 `clindet/SKILL.md` 作为 skill 入口文件。注意保持 `clindet/` 目录结构不变，skill 运行时会读取同目录下的 `references/`。
+
 ## 开发流程
 
 建议开发一个新 skill 时使用类似结构：

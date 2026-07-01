@@ -3,9 +3,8 @@
 # Maintained by: Yuliang Zhang
 # Last updated: 2026-05-17
 #
-# This file defines which analysis software is available per species.
-# - Human: full tool selection (you choose from the list below)
-# - Non-human: limited to essential, validated tools only
+# This file defines which DNA analysis software is available per species.
+# RNA tools are defined in software_profiles_rna.yaml.
 #
 # Claude MUST read this file before generating project_config.yaml
 # and restrict tool selection according to the species profile.
@@ -75,22 +74,6 @@ species_profiles:
     tumor_only_cnv_caller:
       - none
 
-    # RNA quantification tools
-    rna_stages:
-      - salmon
-      - isofox
-      - RSEM
-      - arriba
-      - TRUST4
-      - kallisto
-
-    # RNA mutation callers
-    rna_mutation_caller:
-      - sentieon
-      - Mutect2_filter
-      - vardict
-      - varscan2
-      - lofreq
 
     # Analysis stages
     stages:
@@ -126,14 +109,6 @@ species_profiles:
     tumor_only_cnv_caller:
       - freec
 
-    rna_stages:
-      - salmon
-      - RSEM
-      - kallisto
-
-    rna_mutation_caller:
-      - lofreq
-
     stages:
       - call_mut
 
@@ -166,14 +141,6 @@ species_profiles:
     tumor_only_cnv_caller:
       - freec
 
-    rna_stages:
-      - salmon
-      - RSEM
-      - kallisto
-
-    rna_mutation_caller:
-      - lofreq
-
     stages:
       - call_mut
 
@@ -200,12 +167,6 @@ species_profiles:
       - sage
     tumor_only_cnv_caller:
       - freec
-
-    rna_stages:
-      - salmon
-      - kallisto
-
-    rna_mutation_caller: []
 
     stages:
       - call_mut

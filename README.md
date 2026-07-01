@@ -98,6 +98,34 @@ Core principles:
 - **Evaluable behavior**: keep representative prompts and expected outcomes in `evals/`
 - **English-first internationalization**: accept bilingual instructions while keeping generated files and technical outputs internationally readable
 
+## Installation
+
+Each skill lives in its own subdirectory. Clone the repo anywhere and symlink the skill into your LLM tool's skills directory. Symlinks let you keep the repo at your preferred development path while the tool discovers the skill automatically.
+
+### Claude Code
+
+```bash
+git clone https://github.com/<user>/YULUMINA.git /your/preferred/path/YULUMINA
+ln -s /your/preferred/path/YULUMINA/clindet ~/.claude/skills/clindet
+```
+
+Claude Code auto-discovers skills under `~/.claude/skills/` and follows symlinks. Restart Claude Code and the `clindet` skill will trigger when you mention NGS analysis.
+
+### OpenAI Codex CLI
+
+```bash
+git clone https://github.com/<user>/YULUMINA.git /your/preferred/path/YULUMINA
+ln -s /your/preferred/path/YULUMINA/clindet ~/.codex/skills/clindet
+```
+
+### Manual (any LLM tool)
+
+```bash
+git clone https://github.com/<user>/YULUMINA.git
+```
+
+Point your tool to `clindet/SKILL.md`. Keep the `clindet/` folder structure intact — the skill reads its own `references/` directory at runtime.
+
 ## Development Workflow
 
 A typical skill should follow this structure:

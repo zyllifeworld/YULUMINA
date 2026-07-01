@@ -25,7 +25,7 @@ human:
   rna_standard:
     description: "Default human RNA-seq analysis when the user asks for a standard RNA workflow."
     stages: [salmon, RSEM, kallisto]
-    rna_caller_list: [none]
+    rna_caller_list: []
   rna_quant_only:
     description: "Human RNA-seq quantification only."
     stages: [salmon, RSEM]

@@ -21,8 +21,7 @@ run_params:
     - salmon
     - RSEM
     - kallisto
-  rna_caller_list:
-    - default
+  rna_caller_list: []
 ```
 
 Flow-style lists are valid YAML and may be accepted by the pipeline:
@@ -72,8 +71,7 @@ run_params:
     - salmon
     - RSEM
     - kallisto
-  rna_caller_list:
-    - default
+  rna_caller_list: []
 ```
 
 ## DNA Example With Empty Lists

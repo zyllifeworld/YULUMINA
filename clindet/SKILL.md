@@ -7,7 +7,8 @@ description: >
   `run_info.md`, `data_sanity_report.md`, and sample sheet generation scripts. Trigger when the user mentions "Clindet", "clindet pipeline", "NGS analysis", "WES analysis",
   "WGS pipeline", "targeted panel", "target panel sequencing", "panel seq", "RNA-seq pipeline", "sequencing data", "FASTQ analysis",
   "variant calling", "somatic mutation", "CNV calling", "SV calling", "测序数据分析", "WES分析", "WGS分析", "靶向panel",
-  "RNA-seq分析", "FASTQ分析", "突变检测", "体细胞突变", "CNV分析", "SV分析", or any clinical sequencing analysis task.
+  "RNA-seq分析", "FASTQ分析", "突变检测", "体细胞突变", "CNV分析", "SV分析", "RNA mutation", "RNA variant calling",
+  "RNA突变检测", or any clinical sequencing analysis task.
 ---
 
 # Clindet Pipeline Skill
@@ -100,11 +101,13 @@ Critical rules:
 
 Read the relevant software profile before selecting tools:
 
-- DNA runs: `references/software_profiles.yaml`
-- RNA runs: `references/software_profiles_rna.yaml`
+- DNA runs: `references/software_profiles.yaml` (DNA tools only)
+- RNA runs: `references/software_profiles_rna.yaml` (includes mutation callers when applicable)
 
 If the user asks for a "standard" workflow or does not specify tools, start from `references/default_presets.yaml`.
 If the user describes a clinical goal, select the closest preset from `references/clinical_intents.yaml`.
+
+**RNA mutation detection:** If the user explicitly asks for RNA mutation or variant calling (e.g., "RNA call mutation", "RNA突变检测", "RNA variant calling"), treat this as a clinical goal and use the `rna_mutation` intent from `clinical_intents.yaml`. Do NOT fall back to `rna_standard` (quant-only) from `default_presets.yaml` in this case.
 
 Preset policy:
 
@@ -206,6 +209,21 @@ project:
 
 run_params:
   stages: []
+```
+
+Add `rna_caller_list` only when mutation calling is requested. Otherwise leave it out or write an empty list:
+
+```yaml
+run_params:
+  stages:
+    - salmon
+    - RSEM
+    - kallisto
+    - arriba
+  rna_caller_list:
+    - Mutect2
+    - strelka
+    - vardict
 ```
 
 For RNA-seq, do not add DNA tumor/normal, CNV, or SV caller lists.

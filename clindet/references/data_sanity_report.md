@@ -53,7 +53,11 @@ The report is meant for beginners and HPC users. It should summarize whether the
 
 - Preset/intent:
 - Stages:
-- Callers:
+- DNA somatic callers:
+- DNA germline callers:
+- DNA CNV callers:
+- DNA SV callers:
+- RNA callers:
 - Target BED:
 
 ## HPC Review Notes
