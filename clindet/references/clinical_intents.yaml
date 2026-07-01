@@ -49,6 +49,11 @@ human:
     run_families: [rna]
     stages: [salmon, RSEM, kallisto, arriba]
     rna_caller_list: []
+  rna_mutation:
+    description: "RNA-seq quantification, mutation detection plus fusion detection."
+    run_families: [rna]
+    stages: [salmon, RSEM, kallisto, arriba]
+    rna_caller_list: [Mutect2, strelka, vardict, varscan2, freebayes, sentieon_anno_rnaedit]
   debug_minimal:
     description: "Minimal dry-run/debug configuration."
     run_families: [dna, rna]

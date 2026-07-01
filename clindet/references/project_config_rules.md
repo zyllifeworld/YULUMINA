@@ -93,4 +93,5 @@ run_params:
     - Mutect2
   somatic_cnv_list: []
   somatic_sv_list: []
+  purple_sv: svaba
 ```
