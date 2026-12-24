@@ -158,3 +158,7 @@ Suggested workflow:
 ## Status
 
 This repository is under active personal development. Interfaces, folder structure, and skill conventions may change as the skills are tested against real analysis tasks.
+
+## License
+
+The original skills, configuration templates, scripts, and documentation in this repository are released under the [MIT License](LICENSE). Third-party software referenced or invoked by the skills remains subject to its own license terms; it is not relicensed by this repository.
