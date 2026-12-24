@@ -160,3 +160,7 @@ skill-name/
 This repository is under active personal development.
 
 当前内容主要服务于个人生物信息工作流建设，接口、结构和 skill 规范都会随着实际使用继续迭代。
+
+## 许可证
+
+本仓库原创的 Skill、配置模板、脚本和文档采用 [MIT License](LICENSE) 发布。Skill 中引用或调用的第三方软件仍遵循各自的许可证，本仓库不改变或重新授权这些软件。
